@@ -1,9 +1,16 @@
 import React from "react";
+import { redirect } from "next/navigation";
 import { AppShell } from "@/components/layout/app-shell";
 import { getWorkspaceSnapshot, type WorkspaceSnapshot } from "@/lib/data/workspace-store";
+import { getAuthenticatedOperator } from "@/lib/supabase/server";
 import { formatRelativeHours } from "@/lib/utils";
 
 export async function loadDashboardWorkspace(options: { includeDemo?: boolean } = {}): Promise<WorkspaceSnapshot> {
+  const auth = await getAuthenticatedOperator();
+  if (auth.configured && !auth.user) {
+    redirect("/login");
+  }
+
   return getWorkspaceSnapshot(options);
 }
 

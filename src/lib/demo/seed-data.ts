@@ -645,8 +645,11 @@ export function buildDemoMarketplaceHealth(): MarketplaceHealth[] {
       importedProductsCount: 0,
       rejectedRecordsCount: 0,
       verifiedPriceCount: 0,
-      quotaNote: "Free Developer Tier: 5,000 calls/day (commercial use permitted) once keys added.",
-      missingRequirements: ["EBAY_CLIENT_ID", "EBAY_CLIENT_SECRET"],
+      quotaNote: "Requires approved eBay Partner / Application Growth Check before commercial production activation.",
+      missingRequirements: [
+        "EBAY_CLIENT_ID & EBAY_CLIENT_SECRET",
+        "Approved eBay Partner / Application Growth Check for production Buy APIs",
+      ],
       lastErrorMessage: null,
       recentLogs: [
         {

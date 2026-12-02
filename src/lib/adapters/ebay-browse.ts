@@ -99,7 +99,7 @@ export class EbayBrowseAdapter implements MarketplaceAdapter {
         supportsCsv: true,
         missingRequirements: [],
         setupGuidance:
-          "eBay Developer Browse API active (default free tier: 5,000 calls/day, commercial use permitted). Active listings only.",
+          "eBay Browse API configured (active listings only). Commercial production usage requires approved eBay Partner / EPN status and Application Growth Check beyond sandbox.",
       };
     }
 
@@ -111,11 +111,11 @@ export class EbayBrowseAdapter implements MarketplaceAdapter {
       supportsApi: true,
       supportsCsv: true,
       missingRequirements: [
-        "EBAY_CLIENT_ID (free eBay Developer Program keyset at developer.ebay.com)",
-        "EBAY_CLIENT_SECRET (server-side OAuth2 client secret)",
+        "EBAY_CLIENT_ID & EBAY_CLIENT_SECRET (from developer.ebay.com)",
+        "Approved eBay Partner / EPN commercial eligibility & Application Growth Check for production Buy APIs",
       ],
       setupGuidance:
-        "Register a free eBay Developer account (eligible in India; commercial use allowed with 5,000 calls/day default limit) and add EBAY_CLIENT_ID & EBAY_CLIENT_SECRET to server env.",
+        "Register at developer.ebay.com and complete eBay Partner / Application Growth Check approval before activating commercial production Buy API calls (5,000/day default is gated).",
     };
   }
 

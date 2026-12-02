@@ -113,7 +113,7 @@ const QUOTA_NOTES: Record<MarketplaceSlug, string> = {
   flipkart: "Official Affiliate API (legacy credentials) or authorised CSV fallback.",
   meesho: "No public API; authorised Creator Club / Supplier Panel CSV imports only.",
   myntra: "Mobile-app-only Ultimate Glam Clan; authorised CSV/manual imports only.",
-  ebay: "Free Developer Tier: 5,000 calls/day (commercial use permitted).",
+  ebay: "Requires approved eBay Partner / Application Growth Check (5,000/day default is gated).",
 };
 
 export function recordRejectedRows(marketplace: MarketplaceSlug, count: number): void {

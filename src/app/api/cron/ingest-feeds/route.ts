@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { verifyCronRequest } from "@/lib/auth/cron";
-import { acquireCronJobLock, releaseCronJobLock } from "@/lib/auth/job-lock";
+import { acquireDistributedCronLock, releaseDistributedCronLock } from "@/lib/auth/job-lock";
 import {
   syncEbayLiveFeed,
   syncFlipkartLiveFeed,
@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: auth.reason ?? "Unauthorized" }, { status: 401 });
   }
 
-  const lock = acquireCronJobLock("ingest-feeds");
+  const lock = await acquireDistributedCronLock("ingest-feeds");
   if (!lock.acquired) {
     return NextResponse.json(
       {
@@ -28,6 +28,8 @@ export async function POST(request: NextRequest) {
 
   const startedAt = new Date().toISOString();
   const category = request.nextUrl.searchParams.get("category") ?? undefined;
+  let status: "succeeded" | "failed" = "succeeded";
+  let errSummary: string | undefined;
 
   try {
     const [googleTrends, flipkart, ebay] = await Promise.all([
@@ -54,7 +56,11 @@ export async function POST(request: NextRequest) {
         myntra: { status: "csv_only", message: "Awaiting CSV/Manual upload (app-only Glam Clan)." },
       },
     });
+  } catch (err) {
+    status = "failed";
+    errSummary = err instanceof Error ? err.message : "Cron ingestion failed";
+    throw err;
   } finally {
-    releaseCronJobLock("ingest-feeds", lock.executionId);
+    await releaseDistributedCronLock("ingest-feeds", lock.executionId, status, errSummary);
   }
 }

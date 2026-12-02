@@ -80,7 +80,7 @@ export default async function SettingsPage() {
                   }
                 >
                   {process.env.EBAY_CLIENT_ID?.trim() && process.env.EBAY_CLIENT_SECRET?.trim()
-                    ? "Configured (5,000/day free)"
+                    ? "Configured (Partner Check Required)"
                     : "Not Configured"}
                 </Badge>
               </div>

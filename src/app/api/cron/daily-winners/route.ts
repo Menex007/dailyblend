@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { verifyCronRequest } from "@/lib/auth/cron";
-import { acquireCronJobLock, releaseCronJobLock } from "@/lib/auth/job-lock";
+import { acquireDistributedCronLock, releaseDistributedCronLock } from "@/lib/auth/job-lock";
 import { getWorkspaceSnapshot } from "@/lib/data/workspace-store";
 
 export async function POST(request: NextRequest) {
@@ -9,7 +9,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: auth.reason ?? "Unauthorized" }, { status: 401 });
   }
 
-  const lock = acquireCronJobLock("daily-winners");
+  const lock = await acquireDistributedCronLock("daily-winners");
   if (!lock.acquired) {
     return NextResponse.json(
       { ok: false, job: "daily-winners", status: "skipped_overlap", activeExecutionId: lock.activeExecutionId },
@@ -44,6 +44,6 @@ export async function POST(request: NextRequest) {
       dailyBlenddWinners: topDaily,
     });
   } finally {
-    releaseCronJobLock("daily-winners", lock.executionId);
+    await releaseDistributedCronLock("daily-winners", lock.executionId);
   }
 }

@@ -36,8 +36,14 @@ jobs:
       - name: Unit & Integration Tests (Vitest)
         run: pnpm run test
 
-      - name: Production Build
+      - name: Production Build (Next.js)
         run: pnpm run build
+        env:
+          NEXT_PUBLIC_APP_URL: http://localhost:3000
+          NEXT_PUBLIC_ENABLE_DEMO_SANDBOX: "false"
+
+      - name: Cloudflare OpenNext Build Check
+        run: pnpm run build:cloudflare
         env:
           NEXT_PUBLIC_APP_URL: http://localhost:3000
           NEXT_PUBLIC_ENABLE_DEMO_SANDBOX: "false"
