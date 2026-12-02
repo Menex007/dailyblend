@@ -1,0 +1,73 @@
+name: Scheduled Trend Radar Sync
+
+on:
+  schedule:
+    # Every 3 hours: trend recalculation
+    - cron: "0 */3 * * *"
+    # Every 6 hours: feed ingestion & price/availability checks
+    - cron: "15 */6 * * *"
+    # Daily at 03:00 UTC (08:30 IST): daily winners
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+    inputs:
+      job:
+        description: "Specific cron endpoint to trigger"
+        required: false
+        default: "all"
+        type: choice
+        options:
+          - all
+          - ingest-feeds
+          - recalculate-trends
+          - check-prices
+          - daily-winners
+
+jobs:
+  trigger-sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check required deployment secrets
+        id: check
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Notice: APP_URL and CRON_SECRET GitHub Actions secrets are not configured yet. Skipping remote cron call."
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run 3-hour Trend Recalculation
+        if: steps.check.outputs.ready == 'true' && (github.event.schedule == '0 */3 * * *' || github.event.inputs.job == 'recalculate-trends' || github.event.inputs.job == 'all')
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl --fail --retry 3 --retry-delay 5 -X POST \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            "${APP_URL%/}/api/cron/recalculate-trends"
+
+      - name: Run 6-hour Feed Refresh & Price/Availability Checks
+        if: steps.check.outputs.ready == 'true' && (github.event.schedule == '15 */6 * * *' || github.event.inputs.job == 'ingest-feeds' || github.event.inputs.job == 'check-prices' || github.event.inputs.job == 'all')
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl --fail --retry 3 --retry-delay 5 -X POST \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            "${APP_URL%/}/api/cron/ingest-feeds"
+          curl --fail --retry 3 --retry-delay 5 -X POST \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            "${APP_URL%/}/api/cron/check-prices"
+
+      - name: Run Daily Winner Generation
+        if: steps.check.outputs.ready == 'true' && (github.event.schedule == '0 3 * * *' || github.event.inputs.job == 'daily-winners' || github.event.inputs.job == 'all')
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl --fail --retry 3 --retry-delay 5 -X POST \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            "${APP_URL%/}/api/cron/daily-winners"
