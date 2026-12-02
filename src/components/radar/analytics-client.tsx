@@ -27,7 +27,7 @@ export function AnalyticsClient({ records }: { records: AffiliatePerformanceReco
     cancellations: r.cancellations,
   }));
 
-  const calibrationSamples = (["flipkart", "meesho", "myntra"] as const).map((mp) => ({
+  const calibrationSamples = (["flipkart", "meesho", "myntra", "ebay"] as const).map((mp) => ({
     marketplace: mp,
     ...computeCalibrationMultiplier(records, {
       marketplace: mp,

@@ -2,11 +2,9 @@ name: Scheduled Trend Radar Sync
 
 on:
   schedule:
-    # Every 3 hours: trend recalculation
-    - cron: "0 */3 * * *"
-    # Every 6 hours: feed ingestion & price/availability checks
-    - cron: "15 */6 * * *"
-    # Daily at 03:00 UTC (08:30 IST): daily winners
+    # Every 2 hours: live trend signal ingestion, feed refresh, trend recalculation & price checks
+    - cron: "0 */2 * * *"
+    # Daily at 03:00 UTC (08:30 IST): daily winners summary
     - cron: "0 3 * * *"
   workflow_dispatch:
     inputs:
@@ -39,18 +37,8 @@ jobs:
             echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Run 3-hour Trend Recalculation
-        if: steps.check.outputs.ready == 'true' && (github.event.schedule == '0 */3 * * *' || github.event.inputs.job == 'recalculate-trends' || github.event.inputs.job == 'all')
-        env:
-          APP_URL: ${{ secrets.APP_URL }}
-          CRON_SECRET: ${{ secrets.CRON_SECRET }}
-        run: |
-          curl --fail --retry 3 --retry-delay 5 -X POST \
-            -H "Authorization: Bearer ${CRON_SECRET}" \
-            "${APP_URL%/}/api/cron/recalculate-trends"
-
-      - name: Run 6-hour Feed Refresh & Price/Availability Checks
-        if: steps.check.outputs.ready == 'true' && (github.event.schedule == '15 */6 * * *' || github.event.inputs.job == 'ingest-feeds' || github.event.inputs.job == 'check-prices' || github.event.inputs.job == 'all')
+      - name: Run 2-hour Feed Ingestion, Price Check & Trend Recalculation
+        if: steps.check.outputs.ready == 'true' && (github.event.schedule == '0 */2 * * *' || github.event.inputs.job == 'ingest-feeds' || github.event.inputs.job == 'recalculate-trends' || github.event.inputs.job == 'check-prices' || github.event.inputs.job == 'all')
         env:
           APP_URL: ${{ secrets.APP_URL }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
@@ -61,6 +49,9 @@ jobs:
           curl --fail --retry 3 --retry-delay 5 -X POST \
             -H "Authorization: Bearer ${CRON_SECRET}" \
             "${APP_URL%/}/api/cron/check-prices"
+          curl --fail --retry 3 --retry-delay 5 -X POST \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            "${APP_URL%/}/api/cron/recalculate-trends"
 
       - name: Run Daily Winner Generation
         if: steps.check.outputs.ready == 'true' && (github.event.schedule == '0 3 * * *' || github.event.inputs.job == 'daily-winners' || github.event.inputs.job == 'all')

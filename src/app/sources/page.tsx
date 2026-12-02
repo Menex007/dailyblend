@@ -8,7 +8,14 @@ export default async function SourcesPage() {
 
   return (
     <DashboardShell snapshot={snapshot}>
-      <SourcesClient health={snapshot.marketplaceHealth} recentJobs={snapshot.recentJobs} />
+      <SourcesClient
+        mode={snapshot.mode}
+        health={snapshot.marketplaceHealth}
+        recentJobs={snapshot.recentJobs}
+        trendSignals={snapshot.trendSignals}
+        trendsLastSyncedAt={snapshot.trendsLastSyncedAt}
+        trendsStatusMessage={snapshot.trendsStatusMessage}
+      />
     </DashboardShell>
   );
 }

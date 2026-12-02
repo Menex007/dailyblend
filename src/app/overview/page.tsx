@@ -18,6 +18,7 @@ export default async function OverviewPage({
       <OverviewClient
         products={snapshot.products}
         health={snapshot.marketplaceHealth}
+        trendSignals={snapshot.trendSignals}
         mode={snapshot.mode}
         referenceNowMs={snapshot.generatedAtMs}
       />

@@ -2,24 +2,56 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, CheckCircle2, Download, FileSpreadsheet, Plus, Upload } from "lucide-react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  Download,
+  ExternalLink,
+  FileSpreadsheet,
+  Plus,
+  RefreshCw,
+  TrendingUp,
+  Upload,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { SyncJobRecord } from "@/lib/data/workspace-store";
-import type { MarketplaceHealth, MarketplaceSlug } from "@/lib/types/domain";
+import type { MarketplaceHealth, MarketplaceSlug, TrendSignalRecord } from "@/lib/types/domain";
 import { formatRelativeHours } from "@/lib/utils";
+import { ChannelBadge } from "./score-badges";
 
 const SAMPLE_CSV = `external_product_id,name,category,subcategory,product_url,current_price,mrp,rating,review_count,availability,affiliate_commission_rate,verified_order_count
 MS-SAMPLE-101,3-Layer Foldable Wardrobe Storage Organizer Box,Storage & Organisation,Wardrobe,https://www.meesho.com/sample-wardrobe-organizer/p/101,599,1299,4.4,1420,in_stock,11,210
 MS-SAMPLE-102,Embroidered Cotton Chikankari Straight Kurti,Ethnic Wear,Kurtis,https://www.meesho.com/sample-chikankari-kurti/p/102,749,1599,4.3,980,in_stock,12,140`;
 
 interface SourcesClientProps {
+  mode: "supabase_live" | "local_live" | "demo_sandbox";
   health: MarketplaceHealth[];
   recentJobs: SyncJobRecord[];
+  trendSignals: TrendSignalRecord[];
+  trendsLastSyncedAt: string | null;
+  trendsStatusMessage: string;
 }
 
-export function SourcesClient({ health, recentJobs }: SourcesClientProps) {
+function getSourceStateBadge(source: MarketplaceHealth) {
+  if (source.status === "error") return <Badge variant="danger">ERROR</Badge>;
+  if (source.status === "unconfigured") return <Badge variant="warning">UNAVAILABLE</Badge>;
+  if (source.status === "connected" && !source.isFresh && source.lastSuccessfulSyncAt) {
+    return <Badge variant="warning">STALE</Badge>;
+  }
+  if (source.status === "connected") return <Badge variant="success">LIVE</Badge>;
+  return <Badge variant="priorityB">CSV / MANUAL</Badge>;
+}
+
+export function SourcesClient({
+  mode,
+  health,
+  recentJobs,
+  trendSignals,
+  trendsLastSyncedAt,
+  trendsStatusMessage,
+}: SourcesClientProps) {
   const router = useRouter();
   const [csvMarketplace, setCsvMarketplace] = useState<MarketplaceSlug>("meesho");
   const [csvText, setCsvText] = useState<string>("");
@@ -39,6 +71,16 @@ export function SourcesClient({ health, recentJobs }: SourcesClientProps) {
   const [manualStatus, setManualStatus] = useState<string | null>(null);
   const [savingManual, setSavingManual] = useState(false);
 
+  const [syncingTrends, setSyncingTrends] = useState(false);
+  const [trendsFeedback, setTrendsFeedback] = useState<string | null>(null);
+
+  const connectedCount =
+    health.filter((s) => s.status === "connected" || s.status === "csv_only").length +
+    (trendSignals.length > 0 ? 1 : 0);
+  const disconnectedCount = health.filter(
+    (s) => s.status === "unconfigured" || s.status === "error",
+  ).length;
+
   async function handleFileSelect(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -56,6 +98,21 @@ export function SourcesClient({ health, recentJobs }: SourcesClientProps) {
     URL.revokeObjectURL(url);
   }
 
+  async function handleSyncTrends() {
+    setSyncingTrends(true);
+    setTrendsFeedback(null);
+    try {
+      const res = await fetch("/api/trends/sync", { method: "POST" });
+      const data = await res.json();
+      setTrendsFeedback(data.message ?? "Google Trends sync completed.");
+      router.refresh();
+    } catch {
+      setTrendsFeedback("Failed to reach Google Trends RSS endpoint.");
+    } finally {
+      setSyncingTrends(false);
+    }
+  }
+
   async function handleCsvSubmit(e: React.FormEvent) {
     e.preventDefault();
     setImportingCsv(true);
@@ -71,7 +128,7 @@ export function SourcesClient({ health, recentJobs }: SourcesClientProps) {
         setCsvStatus(`Import failed: ${data.error ?? "Invalid CSV"}`);
       } else {
         setCsvStatus(
-          `Imported ${data.ingestion.inserted} new, updated ${data.ingestion.updated}, skipped ${data.ingestion.skippedDuplicate} duplicates.`,
+          `Imported ${data.ingestion.inserted} new, updated ${data.ingestion.updated}, skipped ${data.ingestion.skippedDuplicate} duplicates, rejected ${data.rowErrors?.length ?? 0}.`,
         );
         router.refresh();
       }
@@ -121,40 +178,125 @@ export function SourcesClient({ health, recentJobs }: SourcesClientProps) {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-          Marketplace Sources &amp; Authorised Ingestion
-        </h1>
-        <p className="text-sm text-slate-500">
-          Monitor API credentials, connection health, sync reliability, and import permitted CSV or manual product entries.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            Marketplace Sources &amp; Live Ingestion
+          </h1>
+          <p className="text-sm text-slate-500">
+            Source health, API quota posture, rejected-record auditing, Google Trends India RSS, and authorised CSV/manual imports.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Badge variant={mode === "demo_sandbox" ? "demo" : "success"}>
+            {mode === "demo_sandbox" ? "DEMO VIEW" : "LIVE PIPELINE"}
+          </Badge>
+          <Badge variant="success">Active Sources: {connectedCount}</Badge>
+          <Badge variant="warning">Unconfigured/Offline: {disconnectedCount}</Badge>
+        </div>
       </div>
 
-      {/* Adapter Health Cards */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 gsap-reveal">
+      {/* Live Google Trends India RSS Panel */}
+      <Card className="border-sky-200 bg-sky-50/30 gsap-reveal">
+        <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <CardTitle className="text-base flex items-center gap-2">
+                <TrendingUp className="h-4 w-4 text-sky-700" />
+                Google Trends — Trending Now RSS (India)
+              </CardTitle>
+              <Badge variant={trendSignals.length > 0 ? "success" : "priorityB"}>
+                {trendSignals.length > 0 ? "LIVE RSS" : "READY"}
+              </Badge>
+              <Badge variant="default">Search Signals Only (Not Sales)</Badge>
+            </div>
+            <CardDescription className="mt-1">
+              Endpoint: <code>trends.google.com/trending/rss?geo=IN</code> · Official Google Trends Alpha API is application-gated. Last sync:{" "}
+              {formatRelativeHours(trendsLastSyncedAt)} · {trendsStatusMessage}
+            </CardDescription>
+          </div>
+          <Button
+            type="button"
+            variant="default"
+            size="sm"
+            disabled={syncingTrends}
+            onClick={handleSyncTrends}
+            className="shrink-0"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${syncingTrends ? "animate-spin" : ""}`} />
+            {syncingTrends ? "Syncing..." : "Sync Google Trends India Now"}
+          </Button>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {trendsFeedback && (
+            <p className="text-xs font-medium text-sky-900 bg-white border border-sky-200 rounded-lg px-3 py-2">
+              {trendsFeedback}
+            </p>
+          )}
+          {trendSignals.length > 0 ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              {trendSignals.slice(0, 9).map((sig) => (
+                <div
+                  key={sig.id}
+                  className="rounded-lg border border-slate-200 bg-white p-3 text-xs space-y-1.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-slate-900 truncate">{sig.keyword}</span>
+                    <Badge variant="priorityB" className="tabular-nums">
+                      {sig.approxTrafficLabel}
+                    </Badge>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    {sig.matchedChannel ? (
+                      <ChannelBadge channel={sig.matchedChannel} />
+                    ) : (
+                      <Badge variant="default">General India Search</Badge>
+                    )}
+                    <span className="text-[11px] text-slate-400">
+                      {formatRelativeHours(sig.observedAt)}
+                    </span>
+                  </div>
+                  {sig.newsHeadline && (
+                    <p className="text-[11px] text-slate-600 line-clamp-2">{sig.newsHeadline}</p>
+                  )}
+                  {sig.newsUrl && (
+                    <a
+                      href={sig.newsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[11px] text-sky-700 hover:underline"
+                    >
+                      Source Context
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  )}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-slate-600">
+              Click &ldquo;Sync Google Trends India Now&rdquo; to pull live Indian search signals (or wait for the 2-hour scheduled sync).
+            </p>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Marketplace Adapter Health Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 gsap-reveal">
         {health.map((source) => (
           <Card key={source.marketplace}>
             <CardHeader>
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <CardTitle className="text-base">{source.displayName}</CardTitle>
-                <Badge
-                  variant={
-                    source.status === "connected"
-                      ? "success"
-                      : source.status === "csv_only"
-                        ? "priorityB"
-                        : "warning"
-                  }
-                >
-                  {source.status.replaceAll("_", " ")}
-                </Badge>
+                {getSourceStateBadge(source)}
               </div>
               <CardDescription>
-                Mode: {source.authMode.replaceAll("_", " ")} · Reliability {source.reliabilityScore}%
+                Mode: {source.authMode.replaceAll("_", " ")} · Reliability {source.reliabilityScore}% ·{" "}
+                {source.quotaNote}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3 text-xs">
-              <div className="grid grid-cols-2 gap-2 rounded-lg bg-slate-50 p-2.5 border border-slate-100">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 rounded-lg bg-slate-50 p-2.5 border border-slate-100 tabular-nums">
                 <div>
                   <p className="text-slate-400">Last Success</p>
                   <p className="font-medium text-slate-800">
@@ -162,10 +304,20 @@ export function SourcesClient({ health, recentJobs }: SourcesClientProps) {
                   </p>
                 </div>
                 <div>
-                  <p className="text-slate-400">Freshness SLA</p>
+                  <p className="text-slate-400">Latest Obs</p>
                   <p className="font-medium text-slate-800">
-                    {source.freshnessSlaHours}h ({source.isFresh ? "Fresh" : "Needs Sync"})
+                    {formatRelativeHours(source.latestObservationAt)}
                   </p>
+                </div>
+                <div>
+                  <p className="text-slate-400">Imported / Verified ₹</p>
+                  <p className="font-medium text-slate-800">
+                    {source.importedProductsCount} / {source.verifiedPriceCount}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-slate-400">Rejected Rows</p>
+                  <p className="font-medium text-slate-800">{source.rejectedRecordsCount}</p>
                 </div>
               </div>
 
@@ -173,7 +325,7 @@ export function SourcesClient({ health, recentJobs }: SourcesClientProps) {
                 <div className="space-y-1">
                   <p className="font-semibold text-amber-800 flex items-center gap-1">
                     <AlertCircle className="h-3.5 w-3.5" />
-                    Missing Credentials / Notes
+                    Credential / Eligibility Requirements
                   </p>
                   <ul className="list-disc pl-4 text-slate-600 space-y-1">
                     {source.missingRequirements.map((req) => (
@@ -204,7 +356,7 @@ export function SourcesClient({ health, recentJobs }: SourcesClientProps) {
                   Authorised CSV Importer
                 </CardTitle>
                 <CardDescription>
-                  Upload or paste CSV exports from Meesho, Myntra, or Flipkart.
+                  Upload or paste CSV exports from Meesho, Myntra, Flipkart, or eBay.
                 </CardDescription>
               </div>
               <Button type="button" variant="outline" size="sm" onClick={downloadSampleCsv}>
@@ -229,6 +381,7 @@ export function SourcesClient({ health, recentJobs }: SourcesClientProps) {
                     <option value="meesho">Meesho</option>
                     <option value="myntra">Myntra</option>
                     <option value="flipkart">Flipkart</option>
+                    <option value="ebay">eBay</option>
                   </select>
                 </div>
 
@@ -300,6 +453,7 @@ export function SourcesClient({ health, recentJobs }: SourcesClientProps) {
                   <option value="myntra">Myntra</option>
                   <option value="meesho">Meesho</option>
                   <option value="flipkart">Flipkart</option>
+                  <option value="ebay">eBay</option>
                 </select>
                 <input
                   required
@@ -368,7 +522,7 @@ export function SourcesClient({ health, recentJobs }: SourcesClientProps) {
                   type="url"
                   value={manualAffiliateUrl}
                   onChange={(e) => setManualAffiliateUrl(e.target.value)}
-                  placeholder="Affiliate Link (optional)"
+                  placeholder="Affiliate Link (https://..., optional)"
                   className="h-9 rounded-lg border border-slate-200 px-2.5 text-xs sm:col-span-2"
                 />
               </div>
@@ -409,6 +563,7 @@ export function SourcesClient({ health, recentJobs }: SourcesClientProps) {
                     <span>+{job.itemsCreated} new</span>
                     <span>{job.itemsUpdated} updated</span>
                     <span>{job.itemsSkippedDuplicate} skipped</span>
+                    <span>{job.itemsRejected} rejected</span>
                     <Badge variant={job.status === "succeeded" ? "success" : "warning"}>
                       {job.status}
                     </Badge>

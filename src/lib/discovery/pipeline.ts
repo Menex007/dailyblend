@@ -2,7 +2,7 @@ import type { NormalizedCatalogProduct } from "@/lib/adapters/types";
 import { classifyProductChannel } from "@/lib/discovery/channel-classifier";
 import { detectProductDuplicate } from "@/lib/discovery/deduplicator";
 import { computeCalibrationMultiplier } from "@/lib/scoring/calibration";
-import { scoreProduct } from "@/lib/scoring/engine";
+import { scoreProduct, type SourceReliabilityTier } from "@/lib/scoring/engine";
 import type {
   AffiliatePerformanceRecord,
   ProductRecord,
@@ -83,6 +83,14 @@ export function runDiscoveryIngestionBatch(params: {
       });
     }
 
+    const sourceReliabilityTier: SourceReliabilityTier = item.sourceAttribution
+      .toLowerCase()
+      .includes("api")
+      ? "official_api"
+      : item.sourceAttribution.toLowerCase().includes("manual")
+        ? "manual_entry"
+        : "authorised_csv";
+
     const provisionalScore = scoreProduct({
       name: item.name,
       category: item.category,
@@ -103,6 +111,7 @@ export function runDiscoveryIngestionBatch(params: {
       priceHistory,
       trendHistory: existing?.trendHistory ?? [],
       calibrationMultiplier: calibration.multiplier,
+      sourceReliabilityTier,
       weights: params.weights,
     });
 
@@ -141,6 +150,7 @@ export function runDiscoveryIngestionBatch(params: {
       priceHistory,
       trendHistory,
       calibrationMultiplier: calibration.multiplier,
+      sourceReliabilityTier,
       weights: params.weights,
     });
 

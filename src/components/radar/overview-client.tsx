@@ -5,7 +5,7 @@ import Link from "next/link";
 import { AlertTriangle, CheckCircle2, Flame, Layers, Sparkles, TrendingUp } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import type { MarketplaceHealth, ProductRecord } from "@/lib/types/domain";
+import type { MarketplaceHealth, ProductRecord, TrendSignalRecord } from "@/lib/types/domain";
 import { formatInr, formatRelativeHours } from "@/lib/utils";
 import { OverviewCharts } from "./overview-charts";
 import { ProductExplorer } from "./product-explorer";
@@ -14,11 +14,18 @@ import { RankingBandBadge } from "./score-badges";
 interface OverviewClientProps {
   products: ProductRecord[];
   health: MarketplaceHealth[];
+  trendSignals: TrendSignalRecord[];
   mode: "supabase_live" | "local_live" | "demo_sandbox";
   referenceNowMs: number;
 }
 
-export function OverviewClient({ products, health, mode, referenceNowMs }: OverviewClientProps) {
+export function OverviewClient({
+  products,
+  health,
+  trendSignals,
+  mode,
+  referenceNowMs,
+}: OverviewClientProps) {
   const activeProducts = products.filter((p) => !p.isArchived);
   const newDiscoveries = activeProducts.filter(
     (p) => referenceNowMs - Date.parse(p.firstDiscoveredAt) <= 48 * 3_600_000,
@@ -112,42 +119,78 @@ export function OverviewClient({ products, health, mode, referenceNowMs }: Overv
       </div>
 
       {/* Source Health & Freshness Bar */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 gsap-reveal">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 gsap-reveal">
         {health.map((source) => (
           <Card key={source.marketplace}>
             <CardContent className="p-4 flex items-start justify-between gap-3">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
+              <div className="space-y-1 min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-sm font-semibold text-slate-900">
                     {source.displayName}
                   </span>
                   <Badge
                     variant={
-                      source.status === "connected"
-                        ? "success"
-                        : source.status === "csv_only"
-                          ? "priorityB"
-                          : "warning"
+                      source.status === "error"
+                        ? "danger"
+                        : source.status === "unconfigured"
+                          ? "warning"
+                          : source.status === "connected"
+                            ? "success"
+                            : "priorityB"
                     }
                   >
-                    {source.status.replaceAll("_", " ")}
+                    {source.status === "connected"
+                      ? source.isFresh
+                        ? "LIVE"
+                        : "STALE"
+                      : source.status === "unconfigured"
+                        ? "UNAVAILABLE"
+                        : source.status === "error"
+                          ? "ERROR"
+                          : "CSV / MANUAL"}
                   </Badge>
                 </div>
                 <p className="text-xs text-slate-500">
-                  Last sync: {formatRelativeHours(source.lastSuccessfulSyncAt)} · SLA {source.freshnessSlaHours}h
+                  Imported {source.importedProductsCount} · Verified ₹ {source.verifiedPriceCount} ·{" "}
+                  {formatRelativeHours(source.latestObservationAt ?? source.lastSuccessfulSyncAt)}
                 </p>
               </div>
               {source.isFresh ? (
                 <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
               ) : (
                 <Link href="/sources" className="text-xs font-medium text-slate-700 underline shrink-0">
-                  Configure
+                  Sources
                 </Link>
               )}
             </CardContent>
           </Card>
         ))}
       </div>
+
+      {trendSignals.length > 0 && (
+        <Card className="border-sky-200 bg-sky-50/40 gsap-reveal">
+          <CardHeader className="pb-2 flex flex-row items-center justify-between">
+            <div>
+              <CardTitle className="text-sm">
+                Live Google Trends India Search Signals ({trendSignals.length})
+              </CardTitle>
+              <CardDescription>
+                Search-interest velocity only — never treated as verified product sales
+              </CardDescription>
+            </div>
+            <Link href="/sources" className="text-xs font-medium text-sky-800 hover:underline">
+              Inspect All
+            </Link>
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-2 pt-1">
+            {trendSignals.slice(0, 8).map((sig) => (
+              <Badge key={sig.id} variant="default" className="bg-white">
+                {sig.keyword} ({sig.approxTrafficLabel})
+              </Badge>
+            ))}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Recharts Visualizations */}
       <OverviewCharts products={activeProducts} />

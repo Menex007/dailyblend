@@ -3,7 +3,7 @@ import { z } from "zod";
 export const ChannelSlugSchema = z.enum(["tara_trends", "daily_blendd"]);
 export type ChannelSlug = z.infer<typeof ChannelSlugSchema>;
 
-export const MarketplaceSlugSchema = z.enum(["flipkart", "meesho", "myntra"]);
+export const MarketplaceSlugSchema = z.enum(["flipkart", "meesho", "myntra", "ebay"]);
 export type MarketplaceSlug = z.infer<typeof MarketplaceSlugSchema>;
 
 export const AvailabilitySchema = z.enum(["in_stock", "low_stock", "out_of_stock", "unknown"]);
@@ -144,10 +144,15 @@ export interface MarketplaceHealth {
   authMode: "api_key" | "csv_manual" | "affiliate_tag";
   lastSuccessfulSyncAt: string | null;
   lastAttemptedSyncAt: string | null;
+  latestObservationAt: string | null;
   freshnessSlaHours: number;
   isFresh: boolean;
   reliabilityScore: number;
   consecutiveFailures: number;
+  importedProductsCount: number;
+  rejectedRecordsCount: number;
+  verifiedPriceCount: number;
+  quotaNote: string;
   missingRequirements: string[];
   lastErrorMessage: string | null;
   recentLogs: Array<{
@@ -156,6 +161,21 @@ export interface MarketplaceHealth {
     message: string;
     createdAt: string;
   }>;
+}
+
+export interface TrendSignalRecord {
+  id: string;
+  geo: string;
+  keyword: string;
+  approxTrafficLabel: string;
+  approxTrafficValue: number;
+  matchedChannel: ChannelSlug | null;
+  matchedCategory: string | null;
+  newsHeadline: string | null;
+  newsUrl: string | null;
+  sourceAttribution: string;
+  observedAt: string;
+  isDemo: boolean;
 }
 
 export interface PromotionQueueItem {

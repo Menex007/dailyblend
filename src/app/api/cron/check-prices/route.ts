@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { verifyCronRequest } from "@/lib/auth/cron";
+import { acquireCronJobLock, releaseCronJobLock } from "@/lib/auth/job-lock";
 import { getWorkspaceSnapshot, recalculateWorkspaceTrends } from "@/lib/data/workspace-store";
 
 export async function POST(request: NextRequest) {
@@ -8,14 +9,29 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: auth.reason ?? "Unauthorized" }, { status: 401 });
   }
 
-  const snapshot = await getWorkspaceSnapshot({ includeDemo: false });
-  const recalculated = await recalculateWorkspaceTrends();
+  const lock = acquireCronJobLock("check-prices");
+  if (!lock.acquired) {
+    return NextResponse.json(
+      { ok: false, job: "check-prices", status: "skipped_overlap", activeExecutionId: lock.activeExecutionId },
+      { status: 409 },
+    );
+  }
 
-  return NextResponse.json({
-    ok: true,
-    job: "check-prices",
-    liveProductsChecked: snapshot.products.length,
-    ...recalculated,
-    executedAt: new Date().toISOString(),
-  });
+  const startedAt = new Date().toISOString();
+  try {
+    const snapshot = await getWorkspaceSnapshot({ includeDemo: false, useServiceRole: true });
+    const recalculated = await recalculateWorkspaceTrends();
+
+    return NextResponse.json({
+      ok: true,
+      job: "check-prices",
+      executionId: lock.executionId,
+      startedAt,
+      completedAt: new Date().toISOString(),
+      liveProductsChecked: snapshot.products.length,
+      ...recalculated,
+    });
+  } finally {
+    releaseCronJobLock("check-prices", lock.executionId);
+  }
 }

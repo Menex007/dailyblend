@@ -215,21 +215,21 @@ export function AppShell({
               </button>
 
               {mode === "demo_sandbox" ? (
-                <Badge variant="demo" data-testid="demo-mode-badge" className="truncate max-w-[160px] sm:max-w-none">
-                  <span className="sm:hidden">DEMO SANDBOX</span>
-                  <span className="hidden sm:inline">
+                <Badge variant="demo" data-testid="demo-mode-badge" className="truncate max-w-[160px] md:max-w-none">
+                  <span className="md:hidden">DEMO SANDBOX</span>
+                  <span className="hidden md:inline">
                     DEMO SANDBOX — Synthetic Development Data (Isolated From Live)
                   </span>
                 </Badge>
               ) : mode === "supabase_live" ? (
-                <Badge variant="success" data-testid="live-mode-badge" className="truncate max-w-[160px] sm:max-w-none">
-                  <span className="sm:hidden">LIVE DB</span>
-                  <span className="hidden sm:inline">LIVE — Supabase PostgreSQL</span>
+                <Badge variant="success" data-testid="live-mode-badge" className="truncate max-w-[160px] md:max-w-none">
+                  <span className="md:hidden">LIVE DB</span>
+                  <span className="hidden md:inline">LIVE — Supabase PostgreSQL</span>
                 </Badge>
               ) : (
-                <Badge variant="priorityB" data-testid="live-mode-badge" className="truncate max-w-[160px] sm:max-w-none">
-                  <span className="sm:hidden">LIVE</span>
-                  <span className="hidden sm:inline">LIVE SESSION — Authorised Local Imports</span>
+                <Badge variant="priorityB" data-testid="live-mode-badge" className="truncate max-w-[160px] md:max-w-none">
+                  <span className="md:hidden">LIVE</span>
+                  <span className="hidden md:inline">LIVE SESSION — Authorised Local Imports</span>
                 </Badge>
               )}
             </div>

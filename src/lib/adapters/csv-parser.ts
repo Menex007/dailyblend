@@ -1,4 +1,5 @@
 import Papa from "papaparse";
+import { isSafeHttpsExternalUrl, sanitizeCsvText } from "@/lib/security/sanitize";
 import type { MarketplaceSlug } from "@/lib/types/domain";
 import {
   NormalizedCatalogProductSchema,
@@ -118,13 +119,26 @@ export function parseMarketplaceCsv(
       return;
     }
 
+    if (!isSafeHttpsExternalUrl(productUrl)) {
+      errors.push({
+        row: rowNumber,
+        reason: "Rejected unsafe or non-HTTPS product URL.",
+      });
+      return;
+    }
+
+    const safeAffiliate =
+      rawAffiliate && isSafeHttpsExternalUrl(rawAffiliate)
+        ? rawAffiliate
+        : buildAffiliateLink(productUrl);
+
     const candidate = {
-      externalProductId: derivedId,
+      externalProductId: sanitizeCsvText(derivedId),
       marketplace,
-      name,
-      category,
-      subcategory,
-      imageUrl: imageUrl && imageUrl.startsWith("http") ? imageUrl : null,
+      name: sanitizeCsvText(name),
+      category: sanitizeCsvText(category),
+      subcategory: subcategory ? sanitizeCsvText(subcategory) : null,
+      imageUrl: imageUrl && isSafeHttpsExternalUrl(imageUrl) ? imageUrl : null,
       productUrl,
       currentPrice,
       previousPrice,
@@ -134,12 +148,14 @@ export function parseMarketplaceCsv(
       reviewCount,
       availability,
       variants: [],
-      affiliateLink: rawAffiliate ?? buildAffiliateLink(productUrl),
+      affiliateLink: safeAffiliate && isSafeHttpsExternalUrl(safeAffiliate) ? safeAffiliate : null,
       affiliateCommissionRate: commissionRate,
       commissionVerified: commissionRate !== null,
       verifiedOrderCount,
-      verifiedOrderEvidence,
-      sourceAttribution: pickFirst(row, ["source_attribution", "source"]) ?? defaultAttribution,
+      verifiedOrderEvidence: verifiedOrderEvidence ? sanitizeCsvText(verifiedOrderEvidence) : null,
+      sourceAttribution: sanitizeCsvText(
+        pickFirst(row, ["source_attribution", "source"]) ?? defaultAttribution,
+      ),
       rawPayload: row as Record<string, unknown>,
     };
 

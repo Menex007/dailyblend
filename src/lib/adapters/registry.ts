@@ -1,4 +1,5 @@
 import type { MarketplaceSlug } from "@/lib/types/domain";
+import { EbayBrowseAdapter } from "./ebay-browse";
 import { FlipkartAdapter } from "./flipkart";
 import { MeeshoAdapter } from "./meesho";
 import { MyntraAdapter } from "./myntra";
@@ -8,6 +9,7 @@ const ADAPTERS: Record<MarketplaceSlug, MarketplaceAdapter> = {
   flipkart: new FlipkartAdapter(),
   meesho: new MeeshoAdapter(),
   myntra: new MyntraAdapter(),
+  ebay: new EbayBrowseAdapter(),
 };
 
 export function getMarketplaceAdapter(slug: MarketplaceSlug): MarketplaceAdapter {
@@ -15,7 +17,7 @@ export function getMarketplaceAdapter(slug: MarketplaceSlug): MarketplaceAdapter
 }
 
 export function getAllMarketplaceAdapters(): MarketplaceAdapter[] {
-  return [ADAPTERS.flipkart, ADAPTERS.meesho, ADAPTERS.myntra];
+  return [ADAPTERS.flipkart, ADAPTERS.meesho, ADAPTERS.myntra, ADAPTERS.ebay];
 }
 
 export function getAllRequirementsStatus(): AdapterRequirementStatus[] {

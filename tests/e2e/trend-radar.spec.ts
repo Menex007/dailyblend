@@ -35,10 +35,11 @@ test.describe("Trend Radar End-to-End Verification", () => {
     // Navigate to Sources and import live CSV (switches to live imported data, never mixing demo)
     await page.goto("/sources");
     await expect(page.getByRole("heading", { level: 1, name: /Marketplace Sources/i })).toBeVisible();
+    await expect(page.getByText(/Google Trends — Trending Now RSS \(India\)/i)).toBeVisible();
     await page.getByRole("button", { name: "Fill Sample Rows" }).click();
     await page.getByRole("button", { name: "Import CSV to Live Radar" }).click();
     await expect(
-      page.getByText(/Imported \d+ new, updated \d+, skipped \d+ duplicates\./i),
+      page.getByText(/Imported \d+ new, updated \d+, skipped \d+ duplicates/i),
     ).toBeVisible();
 
     // Confirm Overview now shows live session badge and imported products

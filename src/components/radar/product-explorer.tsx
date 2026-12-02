@@ -179,6 +179,7 @@ export function ProductExplorer({
             <option value="flipkart">Flipkart</option>
             <option value="meesho">Meesho</option>
             <option value="myntra">Myntra</option>
+            <option value="ebay">eBay</option>
           </select>
 
           <select

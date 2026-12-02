@@ -16,8 +16,15 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import type { ProductRecord } from "@/lib/types/domain";
 
 export function OverviewCharts({ products }: { products: ProductRecord[] }) {
-  const marketplaceData = (["flipkart", "meesho", "myntra"] as const).map((mp) => ({
-    marketplace: mp === "flipkart" ? "Flipkart" : mp === "meesho" ? "Meesho" : "Myntra",
+  const marketplaceData = (["flipkart", "meesho", "myntra", "ebay"] as const).map((mp) => ({
+    marketplace:
+      mp === "flipkart"
+        ? "Flipkart"
+        : mp === "meesho"
+          ? "Meesho"
+          : mp === "myntra"
+            ? "Myntra"
+            : "eBay",
     total: products.filter((p) => p.marketplace === mp).length,
     highPotential: products.filter((p) => p.marketplace === mp && p.score.overallScore >= 70).length,
   }));

@@ -11,6 +11,12 @@ import {
   type TrendPoint,
 } from "@/lib/types/domain";
 
+export type SourceReliabilityTier =
+  | "official_api"
+  | "authorised_csv"
+  | "manual_entry"
+  | "search_signal_only";
+
 export interface ScoringInput {
   name: string;
   category: string;
@@ -31,6 +37,7 @@ export interface ScoringInput {
   priceHistory: PricePoint[];
   trendHistory: TrendPoint[];
   calibrationMultiplier?: number;
+  sourceReliabilityTier?: SourceReliabilityTier;
   weights?: ScoringWeights;
 }
 
@@ -419,9 +426,19 @@ export function scoreProduct(input: ScoringInput): ProductScoreResult {
     });
   }
 
-  // Data confidence directly reflects fraction of total 100 points backed by available data
+  // Data confidence directly reflects fraction of total 100 points backed by available data,
+  // adjusted conservatively by source reliability tier (search signals never impersonate sales).
   const totalConfiguredWeight = Object.values(weights).reduce((sum, val) => sum + val, 0) || 100;
-  const dataConfidence = Math.round((totalPossibleAvailableWeight / totalConfiguredWeight) * 100);
+  const rawCoverage = (totalPossibleAvailableWeight / totalConfiguredWeight) * 100;
+  const tierFactor =
+    input.sourceReliabilityTier === "search_signal_only"
+      ? 0.55
+      : input.sourceReliabilityTier === "manual_entry"
+        ? 0.9
+        : input.sourceReliabilityTier === "authorised_csv"
+          ? 0.95
+          : 1.0;
+  const dataConfidence = Math.round(rawCoverage * tierFactor);
 
   // IMPORTANT: Do NOT inflate missing factors to 100%.
   // Score equals actual earned points across available factors, adjusted by calibration multiplier,

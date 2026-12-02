@@ -36,7 +36,9 @@ export function MarketplaceBadge({ marketplace }: { marketplace: MarketplaceSlug
       ? "Flipkart"
       : marketplace === "meesho"
         ? "Meesho"
-        : "Myntra";
+        : marketplace === "myntra"
+          ? "Myntra"
+          : "eBay";
   return <Badge variant="default">{label}</Badge>;
 }
 

@@ -67,8 +67,26 @@ export default async function SettingsPage() {
                 </Badge>
               </div>
               <div className="flex items-center justify-between">
+                <span>Google Trends India RSS</span>
+                <Badge variant="success">Live (Zero Key Required)</Badge>
+              </div>
+              <div className="flex items-center justify-between">
+                <span>eBay Browse API Keys</span>
+                <Badge
+                  variant={
+                    process.env.EBAY_CLIENT_ID?.trim() && process.env.EBAY_CLIENT_SECRET?.trim()
+                      ? "success"
+                      : "warning"
+                  }
+                >
+                  {process.env.EBAY_CLIENT_ID?.trim() && process.env.EBAY_CLIENT_SECRET?.trim()
+                    ? "Configured (5,000/day free)"
+                    : "Not Configured"}
+                </Badge>
+              </div>
+              <div className="flex items-center justify-between">
                 <span>GitHub Actions Schedules</span>
-                <Badge variant="priorityB">3h / 6h / Daily Ready</Badge>
+                <Badge variant="priorityB">Every 2h &amp; Daily Ready</Badge>
               </div>
             </CardContent>
           </Card>
